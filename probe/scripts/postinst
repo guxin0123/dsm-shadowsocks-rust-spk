@@ -1,0 +1,25 @@
+#!/bin/sh
+PKG="ShadowsocksRust"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+TARGET_DIR="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+
+umask 077
+mkdir -p "$VAR_DIR/run" "$VAR_DIR/logs" || exit 1
+chmod 700 "$VAR_DIR" "$VAR_DIR/run" "$VAR_DIR/logs" 2>/dev/null || true
+chmod 755 "$TARGET_DIR/bin/ssprobe" "$TARGET_DIR/ui/cgi/status.cgi" 2>/dev/null || true
+
+{
+    printf '=== postinst ===\n'
+    id
+    printf 'SYNOPKG_PKGNAME=%s\n' "${SYNOPKG_PKGNAME-}"
+    printf 'SYNOPKG_PKGDEST=%s\n' "${SYNOPKG_PKGDEST-}"
+    printf 'SYNOPKG_PKGVAR=%s\n' "${SYNOPKG_PKGVAR-}"
+    printf 'SYNOPKG_PKGDEST_VOL=%s\n' "${SYNOPKG_PKGDEST_VOL-}"
+    printf 'SYNOPKG_USERNAME=%s\n' "${SYNOPKG_USERNAME-}"
+    printf 'SYNOPKG_DSM_ARCH=%s\n' "${SYNOPKG_DSM_ARCH-}"
+    printf 'SYNOPKG_DSM_VERSION_MAJOR=%s\n' "${SYNOPKG_DSM_VERSION_MAJOR-}"
+    printf 'SYNOPKG_DSM_VERSION_MINOR=%s\n' "${SYNOPKG_DSM_VERSION_MINOR-}"
+    printf 'SYNOPKG_DSM_VERSION_BUILD=%s\n' "${SYNOPKG_DSM_VERSION_BUILD-}"
+    printf 'SYNOPKG_PKG_STATUS=%s\n' "${SYNOPKG_PKG_STATUS-}"
+} >> "$VAR_DIR/lifecycle.log" 2>&1
+exit 0

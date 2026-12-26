@@ -1,0 +1,128 @@
+#!/bin/sh
+PKG="ShadowsocksRust"
+TARGET_DIR="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+RUN_DIR="$VAR_DIR/run"
+LOG_DIR="$VAR_DIR/logs"
+BIN="$TARGET_DIR/bin/ssctl"
+SSSERVER_BIN="$TARGET_DIR/bin/ssserver"
+SOCKET="$RUN_DIR/control.sock"
+PIDFILE="$RUN_DIR/ssctl.pid"
+SSSERVER_PIDFILE="$RUN_DIR/ssserver.pid"
+LAUNCH_LOG="$LOG_DIR/control-launch.log"
+
+is_daemon() {
+    [ -n "${1-}" ] || return 1
+    kill -0 "$1" 2>/dev/null || return 1
+    grep -q "$BIN" "/proc/$1/cmdline" 2>/dev/null
+}
+
+is_owned_ssserver() {
+    [ -n "${1-}" ] || return 1
+    kill -0 "$1" 2>/dev/null || return 1
+    grep -q "$SSSERVER_BIN" "/proc/$1/cmdline" 2>/dev/null
+}
+
+cleanup_stale_ssserver() {
+    [ -r "$SSSERVER_PIDFILE" ] || return 0
+    pid=$(cat "$SSSERVER_PIDFILE" 2>/dev/null)
+    if is_owned_ssserver "$pid"; then
+        kill "$pid" 2>/dev/null || true
+        i=0
+        while [ "$i" -lt 3 ] && is_owned_ssserver "$pid"; do
+            sleep 1
+            i=$((i + 1))
+        done
+        if is_owned_ssserver "$pid"; then
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+    fi
+    rm -f "$SSSERVER_PIDFILE" "$RUN_DIR/ssserver.json"
+}
+
+start_service() {
+    if [ ! -x "$BIN" ] || [ ! -x "$SSSERVER_BIN" ]; then
+        printf 'ShadowsocksRust binaries are missing or not executable\n' >&2
+        return 1
+    fi
+    if [ -r "$PIDFILE" ]; then
+        oldpid=$(cat "$PIDFILE" 2>/dev/null)
+        if is_daemon "$oldpid"; then
+            return 0
+        fi
+    fi
+    umask 077
+    mkdir -p "$RUN_DIR" "$LOG_DIR" || return 1
+    chmod 700 "$RUN_DIR" "$LOG_DIR" 2>/dev/null || true
+    cleanup_stale_ssserver
+    rm -f "$PIDFILE" "$SOCKET"
+    SS_PKG_VAR="$VAR_DIR" SS_PKG_TARGET="$TARGET_DIR" SS_SOCKET="$SOCKET" \
+        nohup "$BIN" >> "$LAUNCH_LOG" 2>&1 < /dev/null &
+    pid=$!
+    printf '%s\n' "$pid" > "$PIDFILE"
+    i=0
+    while [ "$i" -lt 8 ]; do
+        if [ -S "$SOCKET" ] && is_daemon "$pid"; then
+            return 0
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    kill "$pid" 2>/dev/null || true
+    rm -f "$PIDFILE" "$SOCKET"
+    return 1
+}
+
+stop_service() {
+    pid=""
+    if [ -r "$PIDFILE" ]; then
+        pid=$(cat "$PIDFILE" 2>/dev/null)
+    fi
+    if is_daemon "$pid"; then
+        kill "$pid" 2>/dev/null || true
+        i=0
+        while [ "$i" -lt 9 ] && is_daemon "$pid"; do
+            sleep 1
+            i=$((i + 1))
+        done
+        if is_daemon "$pid"; then
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+    fi
+    cleanup_stale_ssserver
+    rm -f "$PIDFILE" "$SOCKET"
+    return 0
+}
+
+case "${1-}" in
+    start)
+        start_service
+        ;;
+    stop)
+        stop_service
+        ;;
+    restart)
+        stop_service
+        start_service
+        ;;
+    status)
+        if [ -r "$PIDFILE" ]; then
+            pid=$(cat "$PIDFILE" 2>/dev/null)
+            if is_daemon "$pid"; then
+                exit 0
+            fi
+            exit 1
+        fi
+        exit 3
+        ;;
+    prestart|prestop)
+        exit 0
+        ;;
+    *)
+        printf 'usage: %s {start|stop|restart|status|prestart|prestop}\n' "$0" >&2
+        exit 1
+        ;;
+esac

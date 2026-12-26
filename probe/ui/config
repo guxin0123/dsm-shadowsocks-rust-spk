@@ -1,0 +1,12 @@
+{
+  ".url": {
+    "com.dsmssrust.ShadowsocksRust.Application": {
+      "type": "url",
+      "icon": "images/icon_{0}.png",
+      "title": "Shadowsocks Rust 探针",
+      "desc": "DSM 7 套件集成技术探针",
+      "url": "3rdparty/ShadowsocksRust/index.html",
+      "allUsers": false
+    }
+  }
+}

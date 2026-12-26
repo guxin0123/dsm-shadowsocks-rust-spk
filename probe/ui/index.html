@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shadowsocks Rust 探针</title>
+  <style>
+    :root { color-scheme: light; --navy: #142b47; --blue: #176b87; --line: #d7e2ea; --muted: #54697d; --bg: #f3f7fa; --warn: #a23b24; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #19324b; background: var(--bg); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
+    main { max-width: 920px; margin: 0 auto; padding: 28px 24px 40px; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+    header img { width: 56px; height: 56px; }
+    h1 { margin: 0; font-size: 24px; font-weight: 650; color: var(--navy); }
+    header p { margin: 2px 0 0; color: var(--muted); }
+    .card { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin: 14px 0; box-shadow: 0 1px 2px rgba(20, 43, 71, .04); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #16624d; }
+    .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+    .status.bad { color: var(--warn); }
+    .muted { color: var(--muted); }
+    dl { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; margin: 14px 0 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-weight: 550; overflow-wrap: anywhere; }
+    button { border: 0; border-radius: 6px; background: var(--blue); color: white; padding: 8px 16px; font: inherit; cursor: pointer; }
+    button:hover { background: #12566e; }
+    button:disabled { opacity: .6; cursor: wait; }
+    details { margin-top: 8px; }
+    summary { color: var(--blue); cursor: pointer; }
+    pre { margin: 10px 0 0; padding: 12px; border-radius: 7px; background: #0e2238; color: #deedf5; overflow: auto; font: 12px/1.55 Consolas, "SFMono-Regular", monospace; }
+    .notice { border-left: 4px solid var(--blue); padding: 10px 12px; background: #edf6fa; color: #244257; margin-top: 14px; }
+    .hidden { display: none; }
+    @media (max-width: 620px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 9px; } main { padding: 18px 14px 30px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="images/icon_64.png" alt="">
+    <div>
+      <h1>Shadowsocks Rust 探针</h1>
+      <p>DSM 7 套件技术验证 · 此版本不运行代理</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <div id="overall" class="status bad">正在检查...</div>
+      <button id="refresh" type="button">刷新状态</button>
+    </div>
+    <div id="message" class="notice hidden"></div>
+  </section>
+
+  <section id="details" class="card hidden">
+    <strong>认证与控制面</strong>
+    <dl>
+      <dt>DSM 登录用户</dt><dd id="user"></dd>
+      <dt>本地管理员</dt><dd id="admin"></dd>
+      <dt>CGI 有效 UID / GID</dt><dd id="cgi-ids"></dd>
+      <dt>控制进程 PID</dt><dd id="daemon-pid"></dd>
+      <dt>控制进程有效 UID / GID</dt><dd id="daemon-ids"></dd>
+      <dt>套件版本</dt><dd id="version"></dd>
+      <dt>控制进程启动时间（UTC）</dt><dd id="started"></dd>
+      <dt>授权依据</dt><dd id="auth-source"></dd>
+    </dl>
+  </section>
+
+  <section id="raw-card" class="card hidden">
+    <strong>原始诊断响应</strong>
+    <details>
+      <summary>展开 JSON</summary>
+      <pre id="raw"></pre>
+    </details>
+  </section>
+</main>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const setText = (id, value) => { byId(id).textContent = value == null ? "—" : String(value); };
+
+  async function getSynoToken() {
+    const response = await fetch("/webman/login.cgi?enable_syno_token=yes", {
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    if (!response.ok) {
+      throw new Error("无法从 DSM 获取会话令牌（HTTP " + response.status + "）");
+    }
+    const payload = await response.json().catch(() => null);
+    if (!payload || !payload.success || typeof payload.SynoToken !== "string" || !payload.SynoToken) {
+      throw new Error("DSM 登录会话无效或已过期，请重新登录 DSM");
+    }
+    return payload.SynoToken;
+  }
+
+  async function refresh() {
+    const button = byId("refresh");
+    button.disabled = true;
+    const overall = byId("overall");
+    overall.textContent = "正在检查...";
+    overall.className = "status";
+    byId("message").classList.add("hidden");
+    try {
+      const synoToken = await getSynoToken();
+      const response = await fetch("cgi/status.cgi", {
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "X-Syno-Token": synoToken }
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload || !payload.ok) {
+        throw new Error((payload && payload.error && payload.error.message) || ("请求失败（HTTP " + response.status + "）"));
+      }
+      const data = payload.data;
+      overall.textContent = data.control_available ? "控制进程正常" : "CGI 正常，控制进程不可用";
+      overall.className = data.control_available ? "status" : "status bad";
+      setText("user", data.authenticated_user);
+      setText("admin", data.local_administrator ? "是" : "否");
+      setText("cgi-ids", data.effective_uid + " / " + data.effective_gid);
+      setText("version", data.version);
+      setText("auth-source", data.authorization_source);
+      if (data.control_available && data.control) {
+        setText("daemon-pid", data.control.pid);
+        setText("daemon-ids", data.control.uid + " / " + data.control.gid);
+        setText("started", data.control.started_at);
+      } else {
+        setText("daemon-pid", "不可用");
+        setText("daemon-ids", "不可用");
+        setText("started", "不可用");
+      }
+      setText("raw", JSON.stringify(payload, null, 2));
+      byId("details").classList.remove("hidden");
+      byId("raw-card").classList.remove("hidden");
+    } catch (error) {
+      overall.textContent = "检查失败";
+      overall.className = "status bad";
+      byId("message").textContent = error instanceof Error ? error.message : "未知错误";
+      byId("message").classList.remove("hidden");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  byId("refresh").addEventListener("click", refresh);
+  refresh();
+</script>
+</body>
+</html>

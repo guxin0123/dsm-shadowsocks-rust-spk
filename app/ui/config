@@ -1,0 +1,19 @@
+{
+  "dsm-wrapper.js": {
+    "com.dsmssrust.ShadowsocksRust.AppInstance": {
+      "type": "app",
+      "title": "Shadowsocks Rust",
+      "version": "1.0",
+      "icon": "images/icon_256.png",
+      "allowMultiInstance": false,
+      "allUsers": false,
+      "appWindow": "com.dsmssrust.ShadowsocksRust.AppWindow",
+      "depend": ["com.dsmssrust.ShadowsocksRust.AppWindow"]
+    },
+    "com.dsmssrust.ShadowsocksRust.AppWindow": {
+      "type": "lib",
+      "title": "Shadowsocks Rust",
+      "icon": "images/icon_256.png"
+    }
+  }
+}

@@ -1,0 +1,100 @@
+#!/bin/sh
+PKG="ShadowsocksRust"
+TARGET_DIR="${SYNOPKG_PKGDEST:-/var/packages/$PKG/target}"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+RUN_DIR="$VAR_DIR/run"
+LOG_DIR="$VAR_DIR/logs"
+BIN="$TARGET_DIR/bin/ssprobe"
+SOCKET="$RUN_DIR/probe.sock"
+PIDFILE="$RUN_DIR/probe.pid"
+LOGFILE="$LOG_DIR/probe-daemon.log"
+
+is_ours() {
+    [ -n "${1-}" ] || return 1
+    kill -0 "$1" 2>/dev/null || return 1
+    grep -q 'ssprobe' "/proc/$1/cmdline" 2>/dev/null
+}
+
+start_service() {
+    if [ ! -x "$BIN" ]; then
+        printf 'ssprobe binary is missing or not executable: %s\n' "$BIN" >&2
+        return 1
+    fi
+    if [ -r "$PIDFILE" ]; then
+        oldpid=$(cat "$PIDFILE" 2>/dev/null)
+        if is_ours "$oldpid"; then
+            return 0
+        fi
+    fi
+    umask 077
+    mkdir -p "$RUN_DIR" "$LOG_DIR" || return 1
+    chmod 700 "$RUN_DIR" "$LOG_DIR" 2>/dev/null || true
+    rm -f "$PIDFILE" "$SOCKET"
+    SSPROBE_SOCKET="$SOCKET" nohup "$BIN" daemon >> "$LOGFILE" 2>&1 < /dev/null &
+    pid=$!
+    printf '%s\n' "$pid" > "$PIDFILE"
+    i=0
+    while [ "$i" -lt 5 ]; do
+        if [ -S "$SOCKET" ] && is_ours "$pid"; then
+            return 0
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    kill "$pid" 2>/dev/null || true
+    rm -f "$PIDFILE" "$SOCKET"
+    return 1
+}
+
+stop_service() {
+    pid=""
+    if [ -r "$PIDFILE" ]; then
+        pid=$(cat "$PIDFILE" 2>/dev/null)
+    fi
+    if is_ours "$pid"; then
+        kill "$pid" 2>/dev/null || true
+        i=0
+        while [ "$i" -lt 5 ] && is_ours "$pid"; do
+            sleep 1
+            i=$((i + 1))
+        done
+        if is_ours "$pid"; then
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+    fi
+    rm -f "$PIDFILE" "$SOCKET"
+    return 0
+}
+
+case "${1-}" in
+    start)
+        start_service
+        ;;
+    stop)
+        stop_service
+        ;;
+    restart)
+        stop_service
+        start_service
+        ;;
+    status)
+        if [ -r "$PIDFILE" ]; then
+            pid=$(cat "$PIDFILE" 2>/dev/null)
+            if is_ours "$pid"; then
+                exit 0
+            fi
+            exit 1
+        fi
+        exit 3
+        ;;
+    prestart|prestop)
+        exit 0
+        ;;
+    *)
+        printf 'usage: %s {start|stop|restart|status|prestart|prestop}\n' "$0" >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Shadowsocks Rust</title>
+  <link rel="stylesheet" href="app.css?v=__APP_VERSION__">
+  <script src="vendor/qrcode.js?v=__APP_VERSION__" defer></script>
+  <script src="app.js?v=__APP_VERSION__" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="功能导航">
+    <nav class="side-nav" aria-label="页面导航">
+      <a class="nav-item active" href="#section-overview" data-section="section-overview" aria-current="page">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg></span>
+        <span>总览</span>
+      </a>
+      <a class="nav-item" href="#section-config" data-section="section-config">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>
+        <span>服务配置</span>
+      </a>
+      <a class="nav-item" href="#section-share" data-section="section-share">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+        <span>客户端连接</span>
+      </a>
+      <a class="nav-item" href="#section-logs" data-section="section-logs">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".8" fill="currentColor"/><circle cx="4" cy="12" r=".8" fill="currentColor"/><circle cx="4" cy="18" r=".8" fill="currentColor"/></svg></span>
+        <span>运行日志</span>
+      </a>
+      <a class="nav-item" href="#section-info" data-section="section-info">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
+        <span>运行信息</span>
+      </a>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="sidebar-caption">Shadowsocks Rust</span>
+      <span id="version">正在读取版本…</span>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div id="global-message" class="banner hidden" role="alert">
+      <span id="global-message-text"></span>
+      <button id="btn-retry-load" type="button" class="link-button">重新加载</button>
+    </div>
+
+    <main class="layout">
+      <div id="section-overview" class="view-section">
+        <section class="card status-card" aria-labelledby="proxy-heading">
+          <div class="status-hero">
+            <span id="state-dot" class="state-dot neutral" aria-hidden="true"></span>
+            <div class="hero-main">
+              <div class="eyebrow-row">
+                <span class="eyebrow">代理状态</span>
+                <span id="header-status" class="pill neutral">正在加载</span>
+              </div>
+              <h2 id="proxy-heading">正在读取状态…</h2>
+              <p id="proxy-summary" class="hero-summary">请稍候</p>
+            </div>
+          </div>
+          <div class="actions" aria-label="代理操作">
+            <button id="btn-enable" type="button" class="primary hidden">启用代理</button>
+            <button id="btn-restart" type="button" class="secondary hidden">重启代理</button>
+            <button id="btn-retry" type="button" class="secondary hidden">立即重试</button>
+            <button id="btn-disable" type="button" class="danger hidden">停用代理</button>
+          </div>
+          <div id="last-error" class="callout error hidden" role="status">
+            <strong>最近错误</strong>
+            <span id="last-error-text"></span>
+          </div>
+          <p class="hint">这里只反映 NAS 上的服务状态。外部客户端能否连接，还取决于 DSM 防火墙、路由器端口转发和客户端配置。</p>
+        </section>
+
+        <section class="card overview-card" aria-labelledby="overview-heading">
+          <div class="section-heading">
+            <div>
+              <h2 id="overview-heading">服务概览</h2>
+              <p class="muted small">当前监听端点与代理进程。</p>
+            </div>
+          </div>
+          <div class="hero-facts">
+            <div class="fact">
+              <span class="fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></span>
+              <span class="fact-label">监听端口</span>
+              <strong id="endpoint-display">—</strong>
+            </div>
+            <div class="fact">
+              <span class="fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+              <span class="fact-label">加密与传输</span>
+              <strong id="cipher-display">—</strong>
+            </div>
+            <div class="fact">
+              <span class="fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></span>
+              <span class="fact-label">代理进程 PID</span>
+              <strong id="proxy-pid">—</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="section-config" class="view-section">
+        <section class="card" aria-labelledby="config-heading">
+          <div class="section-heading">
+            <div>
+              <h2 id="config-heading">服务配置</h2>
+              <p class="muted small">保存有效配置后，启用操作才会监听端口。</p>
+            </div>
+            <span id="config-mode-label" class="tag">尚未配置</span>
+          </div>
+          <form id="config-form" novalidate autocomplete="off">
+            <div class="field address-field">
+              <label for="f-address">监听地址</label>
+              <div id="address-presets" class="address-presets" role="group" aria-label="监听地址快捷选项"></div>
+              <input id="f-address" name="listen_address" type="text" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="0.0.0.0" required>
+              <small>点击快捷项选择全部 IPv4、全部 IPv6、本机 IPv4 或本机 IPv6；也可以手动填写。本版本一次使用一个监听地址。</small>
+            </div>
+            <p class="hint firewall-hint">保存配置后，DSM 防火墙“内置应用程序”中的 <strong>Shadowsocks Rust</strong> 会自动使用当前端口和 TCP/UDP 模式。套件不会自动修改防火墙规则，请按需在内置应用列表中创建或更新放行规则。</p>
+            <div class="field-grid three">
+              <label class="field">
+                <span>端口</span>
+                <input id="f-port" name="port" type="number" inputmode="numeric" min="1024" max="65535" step="1" placeholder="8388" required>
+                <small>仅允许 1024–65535 中的非 DSM 保留端口。</small>
+              </label>
+              <label class="field">
+                <span>加密方式</span>
+                <select id="f-method" name="method">
+                  <option value="aes-256-gcm">AES-256-GCM（推荐）</option>
+                  <option value="aes-128-gcm">AES-128-GCM</option>
+                  <option value="chacha20-ietf-poly1305">ChaCha20-IETF-Poly1305</option>
+                </select>
+                <small>仅提供已在本套件中测试的 AEAD 方式。</small>
+              </label>
+              <label class="field">
+                <span>传输模式</span>
+                <select id="f-mode" name="mode">
+                  <option value="tcp_and_udp">TCP 和 UDP</option>
+                  <option value="tcp_only">仅 TCP</option>
+                  <option value="udp_only">仅 UDP</option>
+                </select>
+                <small>默认同时监听 TCP 和 UDP。</small>
+              </label>
+            </div>
+            <div class="field password-field">
+              <label for="f-password">连接密码</label>
+              <div class="password-row">
+                <input id="f-password" name="password" type="password" autocomplete="new-password" spellcheck="false" maxlength="128" placeholder="至少 12 个字符">
+                <button id="btn-toggle-password" type="button" class="secondary compact" aria-pressed="false">显示</button>
+                <button id="btn-generate-password" type="button" class="secondary compact">随机生成</button>
+              </div>
+              <small id="password-help">密码不会在读取配置时返回，保存后可使用“客户端连接”生成二维码。</small>
+            </div>
+            <div id="form-error" class="callout error hidden" role="alert"></div>
+            <div class="form-actions">
+              <button id="btn-save" type="submit" class="primary">保存配置</button>
+              <button id="btn-save-enable" type="button" class="secondary">保存并启用</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div id="section-share" class="view-section">
+        <section class="card" aria-labelledby="share-heading">
+          <div class="section-heading">
+            <div>
+              <h2 id="share-heading">客户端连接</h2>
+              <p class="muted small">生成的链接包含连接密码，请按密码同等保护。</p>
+            </div>
+          </div>
+          <div class="share-layout">
+            <div class="share-form">
+              <label class="field" for="share-host">
+                <span>客户端连接地址</span>
+                <input id="share-host" type="text" inputmode="url" spellcheck="false" maxlength="253" list="detected-hosts" placeholder="NAS 的局域网 IP 或 DDNS 域名">
+              </label>
+              <datalist id="detected-hosts"></datalist>
+              <p class="hint compact-hint">请填写客户端实际连接的地址，不要使用 0.0.0.0。可在 NAS 上运行 <code>ip addr</code> 查看局域网地址。</p>
+              <button id="btn-share" type="button" class="primary" disabled>生成连接链接与二维码</button>
+            </div>
+            <div id="share-result" class="share-result hidden">
+              <canvas id="share-qr" width="280" height="280" aria-label="Shadowsocks 连接二维码"></canvas>
+              <div class="share-controls">
+                <p class="small"><strong>连接地址：</strong><span id="share-endpoint"></span></p>
+                <label class="sr-only" for="share-uri">Shadowsocks 连接链接</label>
+                <textarea id="share-uri" rows="4" readonly spellcheck="false" aria-label="Shadowsocks 连接链接"></textarea>
+                <div class="button-row">
+                  <button id="btn-copy-uri" type="button" class="secondary compact">复制链接</button>
+                  <button id="btn-hide-share" type="button" class="link-button">隐藏</button>
+                </div>
+                <p class="hint compact-hint">如果浏览器不支持自动复制，请手动选择上方文本。关闭或刷新窗口后不会保留此链接。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="section-logs" class="view-section">
+        <section class="card logs-card" aria-labelledby="logs-heading">
+          <div class="section-heading">
+            <div>
+              <h2 id="logs-heading">运行日志</h2>
+              <p class="muted small">最多保留约 3 MiB；日志可能包含连接时间和目标地址等元数据。</p>
+            </div>
+            <div class="button-row">
+              <button id="btn-logs-refresh" type="button" class="secondary compact">刷新日志</button>
+              <button id="btn-logs-clear" type="button" class="danger compact">清空日志</button>
+            </div>
+          </div>
+          <div class="log-grid">
+            <div>
+              <h3>代理服务</h3>
+              <pre id="log-service" tabindex="0">尚未读取日志。</pre>
+            </div>
+            <details>
+              <summary>控制进程日志（用于排查启停和配置问题）</summary>
+              <pre id="log-control" tabindex="0">尚未读取日志。</pre>
+            </details>
+          </div>
+        </section>
+      </div>
+
+      <div id="section-info" class="view-section">
+        <section class="card" aria-labelledby="info-heading">
+          <div class="section-heading">
+            <div>
+              <h2 id="info-heading">运行信息</h2>
+              <p class="muted small">控制进程和自动重试信息。</p>
+            </div>
+          </div>
+          <dl class="meta-list">
+            <dt>控制服务 PID / UID</dt><dd id="control-ids">—</dd>
+            <dt>本次运行开始（UTC）</dt><dd id="started-at">—</dd>
+            <dt>自动重试计数</dt><dd id="failure-count">0</dd>
+          </dl>
+        </section>
+      </div>
+    </main>
+
+    <footer>Shadowsocks Rust · 自用 DSM 套件 · 密码和分享链接不会写入浏览器存储或服务日志</footer>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><div class="noscript">此管理页面需要浏览器启用 JavaScript。</div></noscript>
+</body>
+</html>

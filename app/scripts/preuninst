@@ -1,0 +1,10 @@
+#!/bin/sh
+PKG="ShadowsocksRust"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+if [ "${SYNOPKG_PKG_STATUS-}" = "UNINSTALL" ] && [ -d "$VAR_DIR" ]; then
+    # The same hook is invoked during upgrade. Erase data only for uninstall.
+    # root-owned parent directories cannot be removed by the package user;
+    # clear every entry and leave only empty container directories.
+    rm -rf -- "$VAR_DIR"/* "$VAR_DIR"/.[!.]* "$VAR_DIR"/..?* 2>/dev/null || true
+fi
+exit 0

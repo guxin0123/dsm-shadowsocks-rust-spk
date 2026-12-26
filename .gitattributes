@@ -1,0 +1,6 @@
+# Keep DSM shell scripts and source files LF even on Windows checkouts.
+* text=auto eol=lf
+*.png binary
+*.spk binary
+*.xz binary
+vendor/shadowsocks/** binary

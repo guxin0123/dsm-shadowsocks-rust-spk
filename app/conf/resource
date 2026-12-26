@@ -1,0 +1,6 @@
+{
+  "port-config": {
+    "protocol-file": "port_conf/ShadowsocksRust.sc"
+  },
+  "systemd-unit": {}
+}

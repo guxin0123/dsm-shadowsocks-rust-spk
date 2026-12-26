@@ -1,0 +1,19 @@
+#!/bin/sh
+PKG="ShadowsocksRust"
+VAR_DIR="${SYNOPKG_PKGVAR:-/var/packages/$PKG/var}"
+if [ -d "$VAR_DIR" ]; then
+    umask 077
+    {
+        printf '=== preuninst ===\n'
+        id
+        printf 'SYNOPKG_PKG_STATUS=%s\n' "${SYNOPKG_PKG_STATUS-}"
+    } >> "$VAR_DIR/lifecycle.log" 2>&1 || true
+fi
+if [ "${SYNOPKG_PKG_STATUS-}" = "UNINSTALL" ] && [ -d "$VAR_DIR" ]; then
+    # DSM also calls preuninst/postuninst during an upgrade. Only erase data
+    # for an actual uninstall; upgrades must retain configuration and logs.
+    # The package user cannot remove the container directory itself because
+    # its parent is root-owned, so erase every entry and leave it empty.
+    rm -rf -- "$VAR_DIR"/* "$VAR_DIR"/.[!.]* "$VAR_DIR"/..?* 2>/dev/null || true
+fi
+exit 0

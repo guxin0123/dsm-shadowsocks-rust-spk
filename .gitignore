@@ -1,0 +1,12 @@
+.env
+.env.*
+.test-state/
+.build/
+# Device-specific test evidence contains real NAS addresses and host details.
+test-artifacts/
+# Build artifacts are published through GitHub Releases, never committed.
+dist/
+*.spk
+*.spk.sha256
+__pycache__/
+*.py[cod]
