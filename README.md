@@ -111,5 +111,10 @@ go vet ./...
 - 实机测试报告与原始日志保存在本地 `test-artifacts/`，包含真实 NAS 地址和设备信息，
   默认通过 `.gitignore` 排除，不随源码仓库公开。
 
-许可证：随附 `shadowsocks-rust v1.25.0` 为 MIT；页面二维码使用
-MIT 许可的 `qrcode-generator 1.4.4` 本地文件。详见包内 `share/THIRD_PARTY_NOTICES.md`。
+## 许可证
+
+本项目自身代码使用 **MIT License**，详见 [LICENSE](LICENSE)。
+
+随附的 `shadowsocks-rust v1.25.0` 为 MIT 许可，页面二维码使用 MIT 许可的
+`qrcode-generator 1.4.4` 本地文件；第三方版权声明和完整许可证见包内
+`share/THIRD_PARTY_NOTICES.md` 与 `share/LICENSE.shadowsocks-rust.txt`。
